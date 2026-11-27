@@ -1,0 +1,27 @@
+{
+  "name": "@teletele/tg-mcp",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Open-source stdio MCP server connecting Claude Desktop, Cursor, and custom agents to a local Telethon Telegram sidecar.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "teletele-tg-mcp": "./dist/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "start": "node ./dist/index.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "typescript": "^5.8.2"
+  }
+}
