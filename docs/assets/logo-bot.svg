@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="bot-title bot-desc">
+  <title id="bot-title">Teletele Bot</title>
+  <desc id="bot-desc">Teletele interlocking T mark on an obsidian-violet pro squircle with an AI spark node.</desc>
+  <defs>
+    <linearGradient id="tt-bot-bg" x1="14" y1="10" x2="114" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#171D3B"/>
+      <stop offset="0.55" stop-color="#191336"/>
+      <stop offset="1" stop-color="#0B0E1D"/>
+    </linearGradient>
+    <linearGradient id="tt-bot-rim" x1="12" y1="12" x2="116" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38BDF8" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#5B4BE7" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#A855F7" stop-opacity="0.55"/>
+    </linearGradient>
+    <radialGradient id="tt-bot-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(96 30) scale(46)">
+      <stop offset="0" stop-color="#38BDF8" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tt-bot-t1" x1="25" y1="29" x2="60" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DCE6FF"/>
+    </linearGradient>
+    <linearGradient id="tt-bot-t2" x1="57" y1="48" x2="105" y2="109" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset="0.5" stop-color="#5B4BE7"/>
+      <stop offset="1" stop-color="#A855F7"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="29" fill="url(#tt-bot-bg)" stroke="url(#tt-bot-rim)" stroke-width="2.5"/>
+  <circle cx="96" cy="30" r="44" fill="url(#tt-bot-glow)"/>
+  <path fill="url(#tt-bot-t1)" d="M25 29h49a6 6 0 0 1 6 6v5a6 6 0 0 1-6 6H60v37.5a8 8 0 0 1-3.2 6.4L43 100V46H25a6 6 0 0 1-6-6v-5a6 6 0 0 1 6-6Z"/>
+  <path fill="url(#tt-bot-t2)" d="M63 48h40a6 6 0 0 1 6 6v5a6 6 0 0 1-6 6H91v27.5a8 8 0 0 1-3.2 6.4L74 109V65H63a6 6 0 0 1-6-6v-5a6 6 0 0 1 6-6Z"/>
+  <path fill="#38BDF8" d="M96 19C96.9 25.8 99.2 28.1 106 29C99.2 29.9 96.9 32.2 96 39C95.1 32.2 92.8 29.9 86 29C92.8 28.1 95.1 25.8 96 19Z"/>
+  <circle cx="106.5" cy="20.5" r="2.2" fill="#C084FC"/>
+</svg>
