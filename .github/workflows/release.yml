@@ -1,0 +1,286 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install workspace dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Typecheck TypeScript packages
+        run: pnpm typecheck
+
+      - name: Build TypeScript packages
+        run: pnpm build
+
+      - name: Smoke-test MCP stdio server (initialize + EOF exit)
+        run: |
+          RESP="$(printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"release-smoke","version":"0.1.0"}}}\n' | node packages/tg-mcp-server/dist/index.js)"
+          echo "$RESP"
+          node -e '
+            const resp = JSON.parse(process.argv[1]);
+            if (resp.jsonrpc !== "2.0" || resp.id !== 1 || resp.result?.serverInfo?.name !== "@teletele/tg-mcp") {
+              console.error("Unexpected MCP initialize response:", resp);
+              process.exit(1);
+            }
+          ' "$RESP"
+
+      - name: Pack npm tarballs
+        run: |
+          mkdir -p artifacts
+          (cd packages/tg-mcp-server && npm pack --pack-destination ../../artifacts)
+          (cd packages/plugin-sdk && npm pack --pack-destination ../../artifacts)
+          ls -lh artifacts/
+
+      - name: Assemble ready-to-run quickstart bundles
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          STAGE_ROOT="/tmp/quickstart-stage"
+          BUNDLE_DIR="${STAGE_ROOT}/teletele-mcp-${RELEASE_TAG}"
+          rm -rf "${STAGE_ROOT}"
+          mkdir -p \
+            "${BUNDLE_DIR}/packages/tg-mcp-server" \
+            "${BUNDLE_DIR}/packages/plugin-sdk" \
+            "${BUNDLE_DIR}/sidecar/tg-gateway-oss"
+
+          cp -R packages/tg-mcp-server/dist "${BUNDLE_DIR}/packages/tg-mcp-server/dist"
+          cp packages/tg-mcp-server/package.json packages/tg-mcp-server/LICENSE "${BUNDLE_DIR}/packages/tg-mcp-server/"
+
+          cp -R packages/plugin-sdk/dist "${BUNDLE_DIR}/packages/plugin-sdk/dist"
+          cp packages/plugin-sdk/package.json packages/plugin-sdk/LICENSE "${BUNDLE_DIR}/packages/plugin-sdk/"
+
+          cp -R sidecar/tg-gateway-oss/src "${BUNDLE_DIR}/sidecar/tg-gateway-oss/src"
+          cp sidecar/tg-gateway-oss/pyproject.toml sidecar/tg-gateway-oss/LICENSE "${BUNDLE_DIR}/sidecar/tg-gateway-oss/"
+
+          cp README.md README.zh-CN.md CHANGELOG.md LICENSE "${BUNDLE_DIR}/"
+
+          # Strip any stray cache or VCS metadata
+          find "${BUNDLE_DIR}" \( -name "__pycache__" -o -name "node_modules" -o -name ".venv" \) -type d -exec rm -rf {} +
+          find "${BUNDLE_DIR}" \( -name "*.pyc" -o -name ".DS_Store" \) -type f -delete
+
+          tar -C "${STAGE_ROOT}" -czf "artifacts/teletele-mcp-${RELEASE_TAG}-quickstart.tar.gz" "teletele-mcp-${RELEASE_TAG}"
+
+          python3 - "${STAGE_ROOT}" "teletele-mcp-${RELEASE_TAG}" "artifacts/teletele-mcp-${RELEASE_TAG}-quickstart.zip" <<'PY'
+          import pathlib, sys, zipfile
+
+          stage_root = pathlib.Path(sys.argv[1])
+          bundle_name = sys.argv[2]
+          out_zip = pathlib.Path(sys.argv[3])
+          bundle_dir = stage_root / bundle_name
+
+          with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+              for path in sorted(bundle_dir.rglob("*")):
+                  if path.is_file():
+                      zf.write(path, arcname=path.relative_to(stage_root).as_posix())
+          PY
+
+          ls -lh artifacts/
+
+      - name: Upload npm & quickstart artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-and-quickstart
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-gateway:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: macos-arm64
+            ext: ""
+            archive: tar.gz
+          - os: ubuntu-latest
+            target: linux-x64
+            ext: ""
+            archive: tar.gz
+          - os: windows-latest
+            target: windows-x64
+            ext: ".exe"
+            archive: zip
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install Python 3.12 via uv
+        run: uv python install 3.12
+
+      - name: Build standalone tg-gateway-oss binary with PyInstaller
+        run: |
+          cd sidecar/tg-gateway-oss
+          uv venv --python 3.12
+          uv pip install . pyinstaller
+          uv run pyinstaller --noconfirm --clean --onefile \
+            --name "tg-gateway-oss-${{ matrix.target }}" \
+            --paths src \
+            --collect-submodules uvicorn \
+            --collect-submodules telethon \
+            --hidden-import cryptography \
+            src/tg_gateway_oss/__main__.py
+
+      - name: Smoke-test standalone binary
+        run: |
+          cd sidecar/tg-gateway-oss
+          VERSION_OUT="$(./dist/tg-gateway-oss-${{ matrix.target }}${{ matrix.ext }} --version)"
+          echo "$VERSION_OUT"
+          echo "$VERSION_OUT" | grep -F "0.1.0"
+          ./dist/tg-gateway-oss-${{ matrix.target }}${{ matrix.ext }} --help >/dev/null
+
+      - name: Package standalone binary archive
+        run: |
+          cd sidecar/tg-gateway-oss
+          mkdir -p release
+          if [ "${{ matrix.archive }}" = "tar.gz" ]; then
+            chmod +x "dist/tg-gateway-oss-${{ matrix.target }}"
+            tar -C dist -czf "release/tg-gateway-oss-${{ matrix.target }}.tar.gz" "tg-gateway-oss-${{ matrix.target }}"
+          else
+            uv run python - "dist/tg-gateway-oss-${{ matrix.target }}${{ matrix.ext }}" "release/tg-gateway-oss-${{ matrix.target }}.zip" <<'PY'
+          import pathlib, sys, zipfile
+
+          bin_path = pathlib.Path(sys.argv[1])
+          out_zip = pathlib.Path(sys.argv[2])
+          with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+              zf.write(bin_path, arcname=bin_path.name)
+          PY
+          fi
+          ls -lh release/
+
+      - name: Upload standalone gateway archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: gateway-${{ matrix.target }}
+          path: sidecar/tg-gateway-oss/release/*
+          if-no-files-found: error
+
+  publish-release:
+    needs:
+      - build-packages
+      - build-gateway
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-raw
+          merge-multiple: true
+
+      - name: Stage release assets & compute SHA256SUMS.txt
+        run: |
+          mkdir -p release-assets
+          cp -f release-raw/* release-assets/
+          (cd release-assets && LC_ALL=C sha256sum * > /tmp/SHA256SUMS.txt)
+          mv /tmp/SHA256SUMS.txt release-assets/SHA256SUMS.txt
+          ls -lh release-assets/
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Generate bilingual release notes
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          cat > /tmp/release-body.md <<EOF
+          ## Teletele MCP & Plugin SDK ${RELEASE_TAG} (MIT)
+
+          **English** · **简体中文**
+
+          Zero-trust, local-first Telegram MCP server (\`@teletele/tg-mcp\`), TypeScript Plugin SDK (\`@teletele/plugin-sdk\`), and AES-256-GCM encrypted single-account Telethon gateway (\`tg-gateway-oss\`) for **Claude Desktop**, **Cursor**, **Codex CLI**, and custom AI agents.
+
+          零信任、本地优先的 Telegram MCP 工具网关、全栈插件开发 SDK 与 AES-256-GCM 加密单账号 Telethon Sidecar —— 无需云端中转，Session 永不离开本机。
+
+          ---
+
+          ### Release Assets / 发布产物清单
+
+          | Artifact | Description / 说明 |
+          | --- | --- |
+          | \`teletele-mcp-${RELEASE_TAG}-quickstart.tar.gz\` | Ready-to-run pre-compiled bundle (macOS / Linux) · 预编译开箱即用包 |
+          | \`teletele-mcp-${RELEASE_TAG}-quickstart.zip\` | Ready-to-run pre-compiled bundle (Windows / Cross-platform) · 预编译 ZIP 包 |
+          | \`teletele-tg-mcp-0.1.0.tgz\` | Packable npm tarball for \`@teletele/tg-mcp\` · MCP 服务 npm 离线包 |
+          | \`teletele-plugin-sdk-0.1.0.tgz\` | Packable npm tarball for \`@teletele/plugin-sdk\` · 插件 SDK npm 离线包 |
+          | \`tg-gateway-oss-macos-arm64.tar.gz\` | Standalone macOS Apple Silicon binary (zero Python setup) · macOS arm64 独立可执行文件 |
+          | \`tg-gateway-oss-linux-x64.tar.gz\` | Standalone Linux x86_64 binary (zero Python setup) · Linux x64 独立可执行文件 |
+          | \`tg-gateway-oss-windows-x64.zip\` | Standalone Windows x64 binary (\`.exe\`, zero Python setup) · Windows x64 独立可执行文件 |
+          | \`SHA256SUMS.txt\` | SHA-256 checksums for all 7 release archives · 全部 7 份产物 SHA-256 校验值 |
+
+          ---
+
+          ### 30-Second Claude Desktop / Cursor MCP Config
+
+          1. Run the standalone gateway binary on loopback (\`127.0.0.1:18421\`):
+             \`\`\`bash
+             export TELETELE_GATEWAY_TOKEN="\$(openssl rand -hex 32)"
+             ./tg-gateway-oss-macos-arm64   # or ./tg-gateway-oss-linux-x64 / tg-gateway-oss-windows-x64.exe
+             \`\`\`
+          2. Extract \`teletele-mcp-${RELEASE_TAG}-quickstart.tar.gz\` and register \`@teletele/tg-mcp\` in \`claude_desktop_config.json\` or \`.cursor/mcp.json\`:
+             \`\`\`json
+             {
+               "mcpServers": {
+                 "teletele-tg": {
+                   "command": "node",
+                   "args": ["/path/to/teletele-mcp-${RELEASE_TAG}/packages/tg-mcp-server/dist/index.js"],
+                   "env": {
+                     "TELETELE_SIDECAR_URL": "http://127.0.0.1:18421",
+                     "TELETELE_GATEWAY_TOKEN": "<your-local-gateway-token>"
+                   }
+                 }
+               }
+             }
+             \`\`\`
+
+          ---
+
+          ### Verify Checksums / 校验文件完整性
+
+          \`\`\`bash
+          shasum -a 256 -c SHA256SUMS.txt
+          # or on Linux:
+          sha256sum -c SHA256SUMS.txt
+          \`\`\`
+
+          Full documentation: [README.md](https://github.com/PunkSlerf/teletele-mcp/blob/${RELEASE_TAG}/README.md) · [简体中文文档](https://github.com/PunkSlerf/teletele-mcp/blob/${RELEASE_TAG}/README.zh-CN.md) · [Teletele Bot Desktop (Pro / Studio)](https://bot.teletele.lol/open-source)
+          EOF
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "Teletele MCP & Plugin SDK ${{ github.ref_name }} (MIT)"
+          body_path: /tmp/release-body.md
+          files: release-assets/*
+          draft: false
+          prerelease: false
+          make_latest: true

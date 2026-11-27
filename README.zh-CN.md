@@ -15,6 +15,8 @@
   </p>
 
   <p>
+    <a href="https://github.com/PunkSlerf/teletele-mcp/releases/latest"><img src="https://img.shields.io/github/v/release/PunkSlerf/teletele-mcp?style=flat-square&label=release&color=10b981" alt="最新正式版 Release" /></a>
+    <a href="https://github.com/PunkSlerf/teletele-mcp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/PunkSlerf/teletele-mcp/ci.yml?branch=main&style=flat-square&label=CI" alt="CI 构建状态" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-31cf76?style=flat-square" alt="MIT 开源协议" /></a>
     <img src="https://img.shields.io/badge/MCP-JSON--RPC%202.0-38bdf8?style=flat-square" alt="MCP JSON-RPC 2.0" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22-5B4BE7?style=flat-square&logo=node.js&logoColor=white" alt="Node >= 22" />
@@ -63,7 +65,25 @@
 
 ## 5 分钟快速上手
 
-### 环境要求
+### 直接下载 Release 预编译包（免环境编译）
+
+不想在本机安装 `pnpm` 或配置 Python 编译环境？直接前往 **[GitHub Releases（最新版）](https://github.com/PunkSlerf/teletele-mcp/releases/latest)** 下载开箱即用产物：
+
+- **预编译 Quickstart 整合包**：`teletele-mcp-v0.1.0-quickstart.tar.gz`（macOS / Linux）或 `teletele-mcp-v0.1.0-quickstart.zip`（Windows），内置已编译好的 `packages/tg-mcp-server/dist/index.js`，解压即可接入 Claude Desktop / Cursor。
+- **跨平台独立 Sidecar 可执行文件**（无需安装 Python）：
+  - `tg-gateway-oss-macos-arm64.tar.gz`（macOS Apple Silicon）
+  - `tg-gateway-oss-linux-x64.tar.gz`（Linux x86_64）
+  - `tg-gateway-oss-windows-x64.zip`（Windows x64 `.exe`）
+- **npm 离线包与完整校验清单**：`teletele-tg-mcp-0.1.0.tgz`、`teletele-plugin-sdk-0.1.0.tgz` 及 `SHA256SUMS.txt`。
+
+```bash
+# 示例（macOS Apple Silicon）：免 Python 直接启动本地加密 Sidecar
+tar -xzf tg-gateway-oss-macos-arm64.tar.gz
+export TELETELE_GATEWAY_TOKEN="$(openssl rand -hex 32)"
+./tg-gateway-oss-macos-arm64   # 默认监听 127.0.0.1:18421
+```
+
+### 从源码构建 — 环境要求
 
 - **Node.js `>= 22`** 与 **`pnpm`**（`pnpm@10.x`）
 - **Python `>= 3.11`** 与 **`uv`**（或标准 `pip` + `venv`）

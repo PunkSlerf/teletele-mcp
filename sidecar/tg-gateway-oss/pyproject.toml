@@ -12,6 +12,9 @@ dependencies = [
     "uvicorn[standard]>=0.34.0",
 ]
 
+[project.scripts]
+tg-gateway-oss = "tg_gateway_oss.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

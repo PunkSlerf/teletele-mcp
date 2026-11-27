@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install workspace dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Typecheck TypeScript packages
+        run: pnpm typecheck
+
+      - name: Build TypeScript packages
+        run: pnpm build
+
+      - name: Smoke-test MCP stdio JSON-RPC initialize
+        run: |
+          RESP="$(printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci-smoke","version":"0.1.0"}}}\n' | node packages/tg-mcp-server/dist/index.js)"
+          echo "$RESP"
+          node -e '
+            const resp = JSON.parse(process.argv[1]);
+            if (resp.jsonrpc !== "2.0" || resp.id !== 1 || resp.result?.serverInfo?.name !== "@teletele/tg-mcp") {
+              console.error("Invalid MCP initialize response:", resp);
+              process.exit(1);
+            }
+          ' "$RESP"
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Verify tg-gateway-oss CLI on Python 3.12
+        run: |
+          cd sidecar/tg-gateway-oss
+          uv venv --python 3.12
+          uv pip install .
+          VERSION_OUT="$(uv run python -m tg_gateway_oss --version)"
+          echo "$VERSION_OUT"
+          echo "$VERSION_OUT" | grep -F "0.1.0"
+          uv run python -m tg_gateway_oss --help >/dev/null

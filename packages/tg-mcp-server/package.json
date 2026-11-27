@@ -9,6 +9,10 @@
   "bin": {
     "teletele-tg-mcp": "./dist/index.js"
   },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

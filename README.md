@@ -15,6 +15,8 @@
   </p>
 
   <p>
+    <a href="https://github.com/PunkSlerf/teletele-mcp/releases/latest"><img src="https://img.shields.io/github/v/release/PunkSlerf/teletele-mcp?style=flat-square&label=release&color=10b981" alt="Latest Release" /></a>
+    <a href="https://github.com/PunkSlerf/teletele-mcp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/PunkSlerf/teletele-mcp/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-31cf76?style=flat-square" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/MCP-JSON--RPC%202.0-38bdf8?style=flat-square" alt="MCP JSON-RPC 2.0" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22-5B4BE7?style=flat-square&logo=node.js&logoColor=white" alt="Node >= 22" />
@@ -63,7 +65,25 @@ Most Telegram agent integrations ask you to upload raw `.session` files to a hos
 
 ## 5-Minute Quickstart
 
-### Prerequisites
+### Pre-Built Release Download (Zero Build)
+
+Prefer not to install `pnpm` or Python build tooling? Download the pre-compiled release artifacts directly from **[GitHub Releases (latest)](https://github.com/PunkSlerf/teletele-mcp/releases/latest)**:
+
+- **Pre-compiled Quickstart Bundle**: `teletele-mcp-v0.1.0-quickstart.tar.gz` (macOS / Linux) or `teletele-mcp-v0.1.0-quickstart.zip` (Windows) — includes built `packages/tg-mcp-server/dist/index.js` ready to register in Claude Desktop / Cursor.
+- **Standalone Encrypted Sidecar Binaries** (zero Python install required):
+  - `tg-gateway-oss-macos-arm64.tar.gz` (macOS Apple Silicon)
+  - `tg-gateway-oss-linux-x64.tar.gz` (Linux x86_64)
+  - `tg-gateway-oss-windows-x64.zip` (Windows x64 `.exe`)
+- **Offline npm Tarballs & Checksums**: `teletele-tg-mcp-0.1.0.tgz`, `teletele-plugin-sdk-0.1.0.tgz`, and `SHA256SUMS.txt`.
+
+```bash
+# Example (macOS Apple Silicon): run the standalone gateway binary without Python
+tar -xzf tg-gateway-oss-macos-arm64.tar.gz
+export TELETELE_GATEWAY_TOKEN="$(openssl rand -hex 32)"
+./tg-gateway-oss-macos-arm64   # binds to 127.0.0.1:18421
+```
+
+### Build from Source — Prerequisites
 
 - **Node.js `>= 22`** and **`pnpm`** (`pnpm@10.x`)
 - **Python `>= 3.11`** and **`uv`** (or `pip` + `venv`)

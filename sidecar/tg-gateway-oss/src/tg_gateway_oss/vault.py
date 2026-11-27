@@ -29,7 +29,11 @@ class SessionVault:
         self._aesgcm = AESGCM(self._key)
 
     def _load_or_create_key(self, master_key_b64: Optional[str]) -> bytes:
-        raw_env = (master_key_b64 or os.getenv("TELETELE_VAULT_KEY", "")).strip()
+        raw_env = (
+            master_key_b64
+            or os.getenv("TELETELE_VAULT_KEY", "")
+            or os.getenv("TELETELE_VAULT_SECRET", "")
+        ).strip()
         if raw_env:
             try:
                 decoded = base64.urlsafe_b64decode(raw_env.encode("ascii"))

@@ -108,7 +108,9 @@ class OssSidecarState:
 
 def create_oss_app(data_dir: Optional[Path] = None) -> FastAPI:
     resolved_dir = data_dir or Path(
-        os.getenv("TELETELE_OSS_DATA_DIR", "~/.teletele-oss")
+        os.getenv("TELETELE_OSS_DATA_DIR")
+        or os.getenv("TELETELE_DATA_DIR")
+        or "~/.teletele-oss"
     ).expanduser()
     state = OssSidecarState(resolved_dir)
     gateway_token = os.getenv("TELETELE_GATEWAY_TOKEN", "").strip()
@@ -230,6 +232,8 @@ def create_oss_app(data_dir: Optional[Path] = None) -> FastAPI:
             return {"ok": True}
 
         raise HTTPException(status_code=404, detail=f"Unsupported OSS tool: {tool_name}")
+
+    return app
 
 
 app = create_oss_app()
